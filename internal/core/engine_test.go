@@ -129,7 +129,7 @@ func TestEnqueueRecordsDaemonBuildForJobLogs(t *testing.T) {
 func TestEnqueueDoesNotReuseSnapshots(t *testing.T) {
 	repo := initTempGitRepo(t)
 	e := testEngine(t, nil)
-	for i := 0; i < 2; i++ {
+	for i := range 2 {
 		job, _, err := e.Enqueue(EnqueueRequest{RepoPath: repo, Snapshot: true, Command: []string{"true"}, DedupeKey: "same-key"})
 		if err != nil {
 			t.Fatal(err)
@@ -148,16 +148,14 @@ func TestEnqueueConcurrentDuplicatesShareOneActiveJob(t *testing.T) {
 	errs := make(chan error, callers)
 	var wg sync.WaitGroup
 	for range callers {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			job, _, err := e.Enqueue(EnqueueRequest{RepoPath: repo, Command: []string{"true"}, DedupeKey: "same-gate"})
 			if err != nil {
 				errs <- err
 				return
 			}
 			ids <- job.ID
-		}()
+		})
 	}
 	wg.Wait()
 	close(ids)

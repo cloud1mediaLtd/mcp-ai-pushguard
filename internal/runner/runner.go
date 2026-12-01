@@ -129,8 +129,7 @@ func (r *LocalRunner) Run(ctx context.Context, job *core.Job, workDir string) (e
 		return 1, errors.Join(capture.err, cleanupErr)
 	}
 	if waitErr != nil {
-		var exitErr *exec.ExitError
-		if errors.As(waitErr, &exitErr) {
+		if exitErr, ok := errors.AsType[*exec.ExitError](waitErr); ok {
 			return exitErr.ExitCode(), nil
 		}
 		return 1, fmt.Errorf("wait for command: %w", waitErr)

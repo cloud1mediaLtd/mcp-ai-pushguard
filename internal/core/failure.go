@@ -2,6 +2,7 @@ package core
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -115,8 +116,7 @@ func ExtractFailure(logs string, maxLines int) string {
 
 		var out strings.Builder
 		previousEnd := -1
-		for i := len(windows) - 1; i >= 0; i-- {
-			window := windows[i]
+		for _, window := range slices.Backward(windows) {
 			if previousEnd >= 0 {
 				out.WriteByte('\n')
 				if window.start > previousEnd+1 {

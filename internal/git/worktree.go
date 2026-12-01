@@ -94,7 +94,7 @@ func (m *WorktreeManager) RemoveWorktree(repoPath, targetDir string) error {
 		canonicalTarget = resolved
 	}
 	registered := false
-	for _, line := range strings.Split(out, "\x00") {
+	for line := range strings.SplitSeq(out, "\x00") {
 		if strings.TrimPrefix(line, "worktree ") == canonicalTarget && strings.HasPrefix(line, "worktree ") {
 			registered = true
 			break

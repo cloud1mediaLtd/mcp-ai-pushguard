@@ -426,10 +426,7 @@ func (s *Server) toolStatus(out io.Writer, id any, args map[string]any) {
 	// Read a wider window than we render. The failure is usually not in the
 	// tail -- a failed pre-push run ends with whichever package happened to
 	// finish last -- so the extractor needs more log than the caller wants back.
-	scanLines := logLines
-	if scanLines < 400 {
-		scanLines = 400
-	}
+	scanLines := max(logLines, 400)
 
 	var job api.Job
 	var logs string

@@ -138,7 +138,7 @@ func TestLocalRunner_LargeOutput(t *testing.T) {
 	if !bytes.HasPrefix(data, []byte("[pushguard] daemon_build=0.2.0+test")) {
 		t.Fatalf("job log omitted daemon build: %q", data[:min(len(data), 80)])
 	}
-	for _, chunk := range strings.Split(job.TailLogs(2000), "\n") {
+	for chunk := range strings.SplitSeq(job.TailLogs(2000), "\n") {
 		if len(chunk) > maxLogChunkBytes {
 			t.Fatalf("memory chunk has %d bytes", len(chunk))
 		}

@@ -645,9 +645,7 @@ func runDaemon(args []string) int {
 	// (same sweep as `pushguard clean`) right before exiting, and the next
 	// enqueue call simply respawns it.
 	idleDone := make(chan struct{})
-	maintenance.Add(1)
-	go func() {
-		defer maintenance.Done()
+	maintenance.Go(func() {
 		ticker := time.NewTicker(1 * time.Minute)
 		defer ticker.Stop()
 		for {
@@ -675,7 +673,7 @@ func runDaemon(args []string) int {
 				}
 			}
 		}
-	}()
+	})
 
 	// Prune stale worktrees/logs on a fixed schedule, independent of the idle
 	// timer above. A daemon queued dozens of times a day may never go idle
@@ -684,9 +682,7 @@ func runDaemon(args []string) int {
 	// touches disk state (not the in-memory job store), so it never makes a
 	// still-relevant job disappear from pushguard_list/status.
 	diskPruneDone := make(chan struct{})
-	maintenance.Add(1)
-	go func() {
-		defer maintenance.Done()
+	maintenance.Go(func() {
 		ticker := time.NewTicker(1 * time.Hour)
 		defer ticker.Stop()
 		for {
@@ -714,7 +710,7 @@ func runDaemon(args []string) int {
 				}
 			}
 		}
-	}()
+	})
 
 	<-sigChan
 	close(idleDone)

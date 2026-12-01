@@ -27,7 +27,7 @@ func DetectionDir(repoPath, ref string) (string, error) {
 			os.RemoveAll(dir)
 		}
 	}()
-	for _, entry := range strings.Split(listing, "\x00") {
+	for entry := range strings.SplitSeq(listing, "\x00") {
 		header, name, ok := strings.Cut(entry, "\t")
 		if !ok {
 			continue

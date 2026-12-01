@@ -11,7 +11,7 @@ import (
 // and both of these were cases where the tail did not answer the question.
 func TestExtractFailureFindsTheFailingTestUnderHundredsOfPassingLines(t *testing.T) {
 	var b strings.Builder
-	for i := 0; i < 300; i++ {
+	for range 300 {
 		b.WriteString("ok  \tgithub.com/example/backend/internal/workers/pkg\t1.4s\n")
 	}
 	b.WriteString("--- FAIL: TestInternalImportAliasesDoNotGrow (0.13s)\n")
@@ -77,7 +77,7 @@ func TestExtractFailurePrefersTheCauseOverMake(t *testing.T) {
 // A run that fails many packages is best summarised by where it gave up.
 func TestExtractFailureKeepsTheLastFailuresWhenTruncating(t *testing.T) {
 	var b strings.Builder
-	for i := 0; i < 40; i++ {
+	for i := range 40 {
 		b.WriteString("--- FAIL: TestNumber" + string(rune('A'+i%26)) + "\n")
 	}
 	b.WriteString("--- FAIL: TestFinalOne\n")
