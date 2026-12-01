@@ -272,13 +272,7 @@ func handleStatus(args []string) {
 	// Lead with why it failed. A failed pre-push run is several hundred lines
 	// of "ok" and a handful that matter, and the tail is whatever finished
 	// last -- which is rarely the thing that broke.
-	if failure := core.ExtractFailure(logs, 30); failure != "" && job.Status != api.StatusPassed {
-		if names := core.FailureNames(logs); len(names) > 0 {
-			fmt.Printf("\n--- %d failing test(s): %s\n", len(names), strings.Join(names, ", "))
-		}
-		fmt.Println("\n--- Why it failed (excerpt; read the full log for the rest) ---")
-		fmt.Println(failure)
-	}
+	printFailureExcerpt(string(job.Status), logs)
 	fmt.Println("\n--- Logs (last 40 lines) ---")
 	fmt.Println(tailLines(logs, 40))
 }
@@ -835,13 +829,7 @@ func statusFromDisk(jobID string) {
 	if logs == "" {
 		return
 	}
-	if failure := core.ExtractFailure(logs, 30); failure != "" && job.Status != core.StatusPassed {
-		if names := core.FailureNames(logs); len(names) > 0 {
-			fmt.Printf("\n--- %d failing test(s): %s\n", len(names), strings.Join(names, ", "))
-		}
-		fmt.Println("\n--- Why it failed (excerpt; read the full log for the rest) ---")
-		fmt.Println(failure)
-	}
+	printFailureExcerpt(string(job.Status), logs)
 	fmt.Println("\n--- Logs (last 40 lines) ---")
 	fmt.Println(tailLines(logs, 40))
 }
@@ -954,23 +942,27 @@ func exitCodeFor(job api.Job) int {
 func reportFinishedJob(job api.Job, logs string) {
 	printProvenance(job)
 	fmt.Printf("%s (exit %d) in %s\n", strings.ToUpper(string(job.Status)), job.ExitCode, job.DurationString())
-	// A passed job has nothing to explain, even if its logs print errors.
-	if logs != "" && job.Status != api.StatusPassed {
-		// Name every failing test before showing the excerpt. ExtractFailure is
-		// a bounded window that drops from the front, so on a run with several
-		// failures it shows the last of them and says nothing about the rest —
-		// two readers of one job once came away with different subsets, each
-		// believing they had the whole.
-		if names := core.FailureNames(logs); len(names) > 0 {
-			fmt.Printf("\n--- %d failing test(s): %s\n", len(names), strings.Join(names, ", "))
-		}
-		if failure := core.ExtractFailure(logs, 30); failure != "" {
-			fmt.Println("\n--- Why it failed (excerpt; read the full log for the rest) ---")
-			fmt.Println(failure)
-		}
-	}
+	// Only a failed job has anything to explain; see printFailureExcerpt.
+	printFailureExcerpt(string(job.Status), logs)
 	fmt.Printf("\n=== GATE %s === job %s exited %d\n",
 		strings.ToUpper(string(job.Status)), job.ID, exitCodeFor(job))
+}
+
+// printFailureExcerpt names every failing test before showing the excerpt.
+// ExtractFailure is a bounded window that drops from the front, so on a run
+// with several failures it shows the last of them and says nothing about the
+// rest -- two readers of one job once came away with different subsets, each
+// believing they had the whole. Nothing prints unless the job failed.
+func printFailureExcerpt(status, logs string) {
+	names, failure := core.FailureReport(status, logs)
+	if failure == "" {
+		return
+	}
+	if len(names) > 0 {
+		fmt.Printf("\n--- %d failing test(s): %s\n", len(names), strings.Join(names, ", "))
+	}
+	fmt.Println("\n--- Why it failed (excerpt; read the full log for the rest) ---")
+	fmt.Println(failure)
 }
 
 func printProvenance(job api.Job) {

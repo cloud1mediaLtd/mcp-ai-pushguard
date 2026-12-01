@@ -404,3 +404,57 @@ func TestAwaitVerdictLineNamesAPass(t *testing.T) {
 		t.Fatalf("the final line must carry the verdict, got %q", last)
 	}
 }
+
+// The failure excerpt is a grep over the log, so it matches output a passing
+// test prints on purpose. It belongs only to a job that failed: a passed job
+// has nothing to explain, and a cancelled one never reached a verdict.
+func TestCLI_StatusFromDiskShowsFailureExcerptOnlyForFailedJobs(t *testing.T) {
+	const noisyLog = "=== RUN   TestMigrationSafety\n" +
+		"ERROR: production-risk migration operation(s) detected\n" +
+		"--- FAIL: TestDeliberateFailure (0.00s)\n" +
+		"FAIL\n"
+	cases := []struct {
+		status      string
+		wantSection bool
+	}{
+		{"passed", false},
+		{"cancelled", false},
+		{"running", false},
+		{"failed", true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.status, func(t *testing.T) {
+			home := t.TempDir()
+			logDir := t.TempDir()
+			jobs := filepath.Join(home, ".pushguard", "jobs")
+			if err := os.MkdirAll(jobs, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			record := fmt.Sprintf(`{"id":"pg_excerpt","name":"c1m-server","status":%q,"repo_path":"/repo",`+
+				`"branch":"main","ref":"d7ab0d01abcdef","command":["make","pre-push"],"exit_code":0,`+
+				`"created_at":"2026-09-07T10:00:00Z","started_at":"2026-09-07T10:00:01Z","finished_at":"2026-09-07T10:11:00Z"}`, tc.status)
+			if err := os.WriteFile(filepath.Join(jobs, "pg_excerpt.json"), []byte(record), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(logDir, "pg_excerpt.log"), []byte(noisyLog), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			cmd := exec.Command(binaryPath(t), "status", "pg_excerpt")
+			cmd.Env = append(os.Environ(), "HOME="+home, "PUSHGUARD_NO_AUTOSPAWN=1", "PUSHGUARD_LOG_DIR="+logDir)
+			out, err := cmd.Output()
+			if err != nil {
+				t.Fatalf("status failed: %v", err)
+			}
+			text := string(out)
+			if !strings.Contains(text, strings.ToUpper(tc.status)) {
+				t.Fatalf("status output lacks the job status:\n%s", text)
+			}
+			if got := strings.Contains(text, "Why it failed"); got != tc.wantSection {
+				t.Fatalf("status %q: Why-it-failed section present=%v, want %v\n%s", tc.status, got, tc.wantSection, text)
+			}
+			if !strings.Contains(text, "--- Logs (last 40 lines) ---") {
+				t.Fatalf("status output lost the log tail:\n%s", text)
+			}
+		})
+	}
+}

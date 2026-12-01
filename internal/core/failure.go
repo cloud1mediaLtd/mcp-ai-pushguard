@@ -254,3 +254,20 @@ func FailureNames(logs string) []string {
 	}
 	return names
 }
+
+// FailureReport returns the failing-test names and the excerpt to show under a
+// "Why it failed" heading, or nothing when the job did not fail. The excerpt is
+// a grep over the log, so it matches output a passing test prints on purpose,
+// and a cancelled or unfinished job has no failure to explain. status is the
+// job status string ("failed" is the only one that explains itself); the CLI,
+// the offline CLI path, await and the MCP status tool all call this.
+func FailureReport(status, logs string) (names []string, excerpt string) {
+	if status != string(StatusFailed) || logs == "" {
+		return nil, ""
+	}
+	excerpt = ExtractFailure(logs, 30)
+	if excerpt == "" {
+		return nil, ""
+	}
+	return FailureNames(logs), excerpt
+}

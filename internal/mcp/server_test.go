@@ -369,3 +369,45 @@ func TestSecondsArgumentRejectsInvalidValues(t *testing.T) {
 		}
 	}
 }
+
+// Same rule as the CLI: the failure excerpt appears only for a failed job.
+func TestMCPServer_StatusShowsFailureExcerptOnlyForFailedJobs(t *testing.T) {
+	const noisyLog = "=== RUN   TestMigrationSafety\n" +
+		"ERROR: production-risk migration operation(s) detected\n" +
+		"--- FAIL: TestDeliberateFailure (0.00s)\n" +
+		"FAIL\n"
+	cases := []struct {
+		status      string
+		wantSection bool
+	}{
+		{"passed", false},
+		{"cancelled", false},
+		{"running", false},
+		{"failed", true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.status, func(t *testing.T) {
+			home := t.TempDir()
+			t.Setenv("HOME", home)
+			logDir := t.TempDir()
+			t.Setenv("PUSHGUARD_LOG_DIR", logDir)
+			seedMirroredJob(t, home, "pg_excerpt", tc.status)
+			if err := os.WriteFile(filepath.Join(logDir, "pg_excerpt.log"), []byte(noisyLog), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			server := newServerWithClient(client.New(filepath.Join(home, "nonexistent.sock")))
+			result := callTool(t, server,
+				`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"pushguard_status","arguments":{"job_id":"pg_excerpt"}}}`)
+			text := toolText(t, result)
+			if !strings.Contains(text, strings.ToUpper(tc.status)) {
+				t.Fatalf("status text lacks the job status:\n%s", text)
+			}
+			if got := strings.Contains(text, "Why it failed"); got != tc.wantSection {
+				t.Fatalf("status %q: Why-it-failed section present=%v, want %v\n%s", tc.status, got, tc.wantSection, text)
+			}
+			if !strings.Contains(text, "Recent Logs") {
+				t.Fatalf("status text lost the log tail:\n%s", text)
+			}
+		})
+	}
+}
